@@ -13,7 +13,7 @@ st.set_page_config(
     page_title="ChatScape | WhatsApp Analyzer",
     page_icon="💬",
     layout="wide",
-    initial_sidebar_state="expanded"
+    initial_sidebar_state="auto"
 )
 
 st.sidebar.title("CHATSCAPE")
@@ -83,7 +83,7 @@ if uploaded_file is not None:
             st.badge("CONVERSATION SNAPSHOT", icon=":material/insights:", color="blue")
             st.title(f"{selected_user}: your chat, decoded", icon=":material/forum:")
             st.caption("A private, at-a-glance view of the people, patterns, and moments in your conversation.")
-            with st.container(horizontal=True):
+            with st.container(horizontal=True, wrap=True):
                 st.metric(
                     "First message",
                     first_dt.strftime("%d %b %Y"),
@@ -124,6 +124,7 @@ if uploaded_file is not None:
             options=dashboard_sections,
             default=dashboard_sections[0],
             label_visibility="collapsed",
+            wrap=True,
             key="dashboard_section"
         )
 
@@ -141,7 +142,7 @@ if uploaded_file is not None:
             st.caption("Here are the core numbers describing the size, volume, and top vocabulary of your chat:")
             num_messages, words, num_media, num_links = helper.fetch_stats(selected_user, filtered_df)
 
-            with st.container(horizontal=True):
+            with st.container(horizontal=True, wrap=True):
                 st.metric("Messages", f"{num_messages:,}", help="Total text messages in this conversation", border=True)
                 st.metric("Words", f"{words:,}", help="Total words across all text messages", border=True)
                 st.metric("Media shared", f"{num_media:,}", help="Photos, videos, stickers, and voice notes", border=True)
@@ -160,7 +161,7 @@ if uploaded_file is not None:
             st.caption("Measures apologies, gratitude, humor, and curiosity in your conversation:")
             fun_stats, user_sorry_df = helper.fun_word_stats(selected_user, filtered_df)
 
-            with st.container(horizontal=True):
+            with st.container(horizontal=True, wrap=True):
                 st.metric("Apologies", f"{fun_stats['sorry']:,}", help="Sorry, sry, maaf, apologize", border=True)
                 st.metric("Gratitude", f"{fun_stats['thanks']:,}", help="Thanks, shukriya, dhanyawad", border=True)
                 st.metric("Laughter", f"{fun_stats['laugh']:,}", help="Haha, lol, lmao, rofl, hehe", border=True)
@@ -176,7 +177,7 @@ if uploaded_file is not None:
             )
 
             st.subheader("Activity dashboard", icon=":material/monitoring:")
-            trend_col, rhythm_col = st.columns(2)
+            trend_col, rhythm_col = st.columns(2, gap="medium", wrap=True)
             with trend_col:
                 with st.container(border=True):
                     st.markdown("**Monthly conversation rhythm**")
@@ -283,7 +284,7 @@ if uploaded_file is not None:
             # Sorry Leaderboard if group chat
             if selected_user == "Overall" and not user_sorry_df.empty:
                 st.markdown("#### 🙇 Who Says 'Sorry' The Most?")
-                scol1, scol2 = st.columns([2, 1])
+                scol1, scol2 = st.columns([2, 1], gap="medium", wrap=True)
                 top_sorry_person = user_sorry_df.iloc[0]['User']
                 top_sorry_val = user_sorry_df.iloc[0]['Sorry Count']
                 with scol1:
@@ -302,7 +303,7 @@ if uploaded_file is not None:
                 f"and **{last_dt.strftime('%d %b %Y, %I:%M %p')}**"
             )
 
-            col_h1, col_h2 = st.columns([3, 1])
+            col_h1, col_h2 = st.columns([3, 1], gap="medium", wrap=True)
             with col_h1:
                 hist_search = st.text_input("🔍 Filter messages by typing a word:", placeholder="e.g. hello, thanks, meeting...")
             with col_h2:
@@ -321,7 +322,7 @@ if uploaded_file is not None:
             txt_lines = [f"[{row['Date & Time']}] {row['Sender']}: {row['Message']}" for _, row in chat_history_df.iterrows()]
             txt_data = "\n".join(txt_lines).encode('utf-8')
 
-            dcol1, dcol2 = st.columns(2)
+            dcol1, dcol2 = st.columns(2, gap="medium", wrap=True)
             with dcol1:
                 st.download_button(
                     label="📥 Download Chat History as Text (.txt)",
@@ -343,14 +344,16 @@ if uploaded_file is not None:
             if display_mode == "Table":
                 st.dataframe(chat_history_df, width="stretch", hide_index=True)
             else:
-                max_display = 200
-                st.caption(f"Showing up to {max_display} messages in scrollable view:")
-                chat_container = st.container(height=520)
-                with chat_container:
-                    for _, row in chat_history_df.head(max_display).iterrows():
-                        with st.chat_message(str(row["Sender"])):
-                            st.caption(f"🕒 {row['Date & Time']}")
-                            st.write(str(row["Message"]))
+                max_display = st.selectbox(
+                    "Messages to display",
+                    [25, 50, 100, 200],
+                    index=1,
+                    key="history_display_limit"
+                )
+                for _, row in chat_history_df.head(max_display).iterrows():
+                    with st.chat_message(str(row["Sender"])):
+                        st.caption(f"🕒 {row['Date & Time']}")
+                        st.write(str(row["Message"]))
                 if chat_history_df.shape[0] > max_display:
                     st.info(f"Showing first {max_display} messages for smooth performance. Switch to 'Table View' or download the .txt file to view all {chat_history_df.shape[0]:,} messages.")
 
@@ -379,7 +382,7 @@ if uploaded_file is not None:
             else:
                 st.info("No daily data available for the chosen date range.")
 
-            col_t1, col_t2 = st.columns(2)
+            col_t1, col_t2 = st.columns(2, gap="medium", wrap=True)
 
             with col_t1:
                 st.subheader("Peak chatting hours", icon=":material/schedule:")
@@ -410,7 +413,7 @@ if uploaded_file is not None:
 
                 st.write(f"ℹ️ **What this means**: **{top_user_name}** talks the most in this chat, contributing **{top_user_pct}%** of all messages.")
 
-                col_u1, col_u2 = st.columns(2)
+                col_u1, col_u2 = st.columns(2, gap="medium", wrap=True)
                 with col_u1:
                     st.write("**Top Active Participants**")
                     st.bar_chart(busy_users, horizontal=True, color="#38D9A9")
@@ -447,7 +450,7 @@ if uploaded_file is not None:
                 top_w3 = common_words_df.iloc[2]['Word'] if len(common_words_df) > 2 else ""
                 top_c3 = common_words_df.iloc[2]['Count'] if len(common_words_df) > 2 else 0
 
-                wcol1, wcol2, wcol3 = st.columns(3)
+                wcol1, wcol2, wcol3 = st.columns(3, gap="small", wrap=True)
                 wcol1.metric("🥇 #1 Most Common Word", f"'{top_w1}'", f"{top_c1:,} times")
                 if top_w2:
                     wcol2.metric("🥈 #2 Most Common Word", f"'{top_w2}'", f"{top_c2:,} times")
@@ -474,7 +477,7 @@ if uploaded_file is not None:
                 top_em_cnt = emoji_df.iloc[0]['Count']
                 st.write(f"ℹ️ **Emoji Insight**: The #1 favorite emoji is **{top_em}**, sent **{top_em_cnt:,} times**.")
 
-                ecol1, ecol2 = st.columns([2, 1])
+                ecol1, ecol2 = st.columns([2, 1], gap="medium", wrap=True)
                 with ecol1:
                     st.bar_chart(emoji_df.set_index('Emoji'), color="#FF8787")
                 with ecol2:
@@ -499,7 +502,7 @@ if uploaded_file is not None:
                     f"from **{links_df['Domain'].nunique():,} different websites/domains**."
                 )
 
-                col_l1, col_l2 = st.columns(2)
+                col_l1, col_l2 = st.columns(2, gap="medium", wrap=True)
                 with col_l1:
                     st.write("**Top Shared Websites / Domains**")
                     st.bar_chart(domain_counts, color="#63B3ED")
@@ -545,7 +548,7 @@ if uploaded_file is not None:
                 st.write(f"ℹ️ **Search Result in Text**: The word '**{search_query}**' was found **{count:,} times** in the selected chat messages.")
 
                 if count > 0:
-                    kcol1, kcol2 = st.columns([1, 2])
+                    kcol1, kcol2 = st.columns([1, 2], gap="medium", wrap=True)
                     with kcol1:
                         if selected_user == "Overall" and not user_dist.empty:
                             top_search_user = user_dist.iloc[0]['User']
@@ -570,7 +573,7 @@ else:
         st.write("Turn a WhatsApp export into a private, interactive story about your chats.")
         st.caption("Everything is analyzed locally on this device. Your chat is never uploaded to a cloud service.")
     st.subheader("Start in three steps", icon=":material/rocket_launch:")
-    with st.container(horizontal=True):
+    with st.container(horizontal=True, wrap=True):
         with st.container(border=True):
             st.markdown("**01 · Export**")
             st.caption("Export a WhatsApp conversation as a `.txt` file.")

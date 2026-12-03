@@ -60,6 +60,7 @@ An interactive, feature-rich web dashboard built with **Streamlit** and **Pandas
 * **Personalized look**: A colorful emerald-and-indigo theme with light and dark appearance options.
 * **At-a-glance insights**: Bordered metric cards, a conversation timeline, and a plain-language summary.
 * **Interactive charts**: Switch monthly trends between area, line, and bar styles; explore participant ranking bars and a colorful conversation-share chart.
+* **Responsive layout**: Dashboard controls and content adapt to narrow screens, with adjustable chat-history display to keep mobile browsing comfortable.
 
 ---
 
