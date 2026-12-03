@@ -55,12 +55,20 @@ An interactive, feature-rich web dashboard built with **Streamlit** and **Pandas
 ### 9. 📅 Date Range Filter
 * Sidebar date picker allowing analysis across any specific timeframe.
 
+### 10. 🎨 ChatScape Dashboard
+* **One-click dashboard navigation**: Jump between the overview, conversation history, activity, people, words and emoji, links, and keyword search.
+* **Personalized look**: A colorful emerald-and-indigo theme with light and dark appearance options.
+* **At-a-glance insights**: Bordered metric cards, a conversation timeline, and a plain-language summary.
+* **Interactive charts**: Switch monthly trends between area, line, and bar styles; explore participant ranking bars and a colorful conversation-share chart.
+
 ---
 
 ## 📂 Project Structure
 
 ```text
 whatsapp_chat_anlysis/
+├── .streamlit/
+│   └── config.toml      # Theme colors and dashboard appearance
 ├── app.py              # Streamlit dashboard and UI interface
 ├── preprocessor.py     # Regex parser converting raw chat text into a Pandas DataFrame
 ├── helper.py           # Analytics engine for metrics, word counts, and timelines
@@ -103,7 +111,7 @@ Activate the environment:
 
 ### 4. Install Dependencies
 ```bash
-pip install streamlit pandas
+python -m pip install streamlit pandas
 ```
 
 ---
@@ -112,12 +120,31 @@ pip install streamlit pandas
 
 Start the Streamlit application by running:
 ```bash
-streamlit run app.py
+python -m streamlit run app.py
 ```
 
 Once started, open your browser and navigate to:
 ```text
 http://localhost:8501
+```
+
+### Windows: Fix a stale Streamlit launcher
+
+If `streamlit run app.py` fails with `Fatal error in launcher` and mentions a Python path from an old project location, the virtual environment was moved or copied. Run Streamlit through the Python interpreter in the current project instead:
+
+```powershell
+.\venv\Scripts\python.exe -m streamlit run app.py
+```
+
+To repair the environment so its launchers point to the current location, recreate it from the project directory:
+
+```powershell
+deactivate
+Remove-Item -Recurse -Force .\venv
+python -m venv venv
+.\venv\Scripts\Activate.ps1
+python -m pip install streamlit pandas
+python -m streamlit run app.py
 ```
 
 ---

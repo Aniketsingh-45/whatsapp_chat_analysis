@@ -1,4 +1,5 @@
 import streamlit as st
+import altair as alt
 import importlib
 import preprocessor
 import helper
@@ -9,13 +10,15 @@ importlib.reload(preprocessor)
 importlib.reload(helper)
 
 st.set_page_config(
-    page_title="WhatsApp Chat Analyzer",
+    page_title="ChatScape | WhatsApp Analyzer",
     page_icon="💬",
     layout="wide",
     initial_sidebar_state="expanded"
 )
 
-st.sidebar.title("💬 WhatsApp Analyzer")
+st.sidebar.title("CHATSCAPE")
+st.sidebar.caption("Conversation intelligence")
+st.sidebar.badge("LOCAL & PRIVATE", icon=":material/lock:", color="green")
 
 uploaded_file = st.sidebar.file_uploader("Upload WhatsApp Chat (.txt)", type=["txt"])
 
@@ -54,16 +57,21 @@ if uploaded_file is not None:
     else:
         filtered_df = df
 
-    btn_clicked = st.sidebar.button("🚀 Analyze Chat", width="stretch")
+    btn_clicked = st.sidebar.button(
+        "Analyze conversation",
+        type="primary",
+        icon=":material/auto_awesome:",
+        width="stretch"
+    )
 
-    if btn_clicked or 'analyzed' in st.session_state:
-        st.session_state['analyzed'] = True
+    if btn_clicked:
+        st.session_state["analyzed"] = True
 
-        st.title(f"📊 Chat Analysis & Insights: {selected_user}")
+    if st.session_state.get("analyzed", False):
+        if filtered_df.empty:
+            st.info("No messages match these filters. Choose a wider date range or another participant.")
+            st.stop()
 
-        # -------------------------------------------------------------
-        # EXACT CHAT DATE & TIME IN TEXT
-        # -------------------------------------------------------------
         first_dt = filtered_df['date'].min()
         last_dt = filtered_df['date'].max()
         duration = last_dt - first_dt
@@ -71,100 +79,206 @@ if uploaded_file is not None:
         d_hours = duration.seconds // 3600
         d_mins = (duration.seconds % 3600) // 60
 
-        st.info(
-            f"🕒 **Chat Timeline in Text**:\n\n"
-            f"• **Started On**: **{first_dt.strftime('%A, %d %B %Y at %I:%M:%S %p')}**\n\n"
-            f"• **Ended On**: **{last_dt.strftime('%A, %d %B %Y at %I:%M:%S %p')}**\n\n"
-            f"• **Total Duration Between Dates**: **{d_days} days, {d_hours} hours, and {d_mins} minutes** ({filtered_df.shape[0]:,} messages analyzed)"
-        )
+        with st.container(border=True):
+            st.badge("CONVERSATION SNAPSHOT", icon=":material/insights:", color="blue")
+            st.title(f"{selected_user}: your chat, decoded", icon=":material/forum:")
+            st.caption("A private, at-a-glance view of the people, patterns, and moments in your conversation.")
+            with st.container(horizontal=True):
+                st.metric(
+                    "First message",
+                    first_dt.strftime("%d %b %Y"),
+                    first_dt.strftime("%I:%M %p"),
+                    border=True
+                )
+                st.metric(
+                    "Latest message",
+                    last_dt.strftime("%d %b %Y"),
+                    last_dt.strftime("%I:%M %p"),
+                    border=True
+                )
+                st.metric(
+                    "Conversation span",
+                    f"{d_days}d {d_hours}h",
+                    f"{d_mins}m",
+                    border=True
+                )
+                st.metric("Messages in view", f"{filtered_df.shape[0]:,}", border=True)
 
-        # -------------------------------------------------------------
-        # HOW TO UNDERSTAND THIS DASHBOARD (BEGINNER-FRIENDLY GUIDE)
-        # -------------------------------------------------------------
-        with st.expander("💡 Click here for a quick guide on how to understand this dashboard"):
-            st.markdown(
-                """
-                Welcome! This dashboard analyzes your WhatsApp conversation and explains the results in plain English:
-                * **📊 Overview & Fun Vibe**: See message counts, word counts, and fun metrics like who apologizes ('sorry') or laughs ('haha/lol') the most.
-                * **📜 Chat History Between Dates**: Read the actual conversation like in WhatsApp, search messages, or download the chat transcript.
-                * **📈 Timelines & Peak Hours**: Discover when you talked the most across months, days, and your 24-hour peak chatting hour (Night Owl vs. Early Bird).
-                * **👥 Member Leaderboard**: See who talks the most and who writes long paragraphs vs. short replies.
-                * **🔤 Most Common Words & Emojis**: Discover the top words people repeat and the favorite emojis used.
-                * **🔗 Shared Links**: A clickable directory of every website link, YouTube video, or Instagram post shared.
-                * **🔎 Keyword Explorer**: Search any custom word (like *call*, *party*, *bhai*) to see who said it and read the exact messages.
-                """
-            )
-
-        # -------------------------------------------------------------
-        # EXECUTIVE WRITTEN TEXT SUMMARY
-        # -------------------------------------------------------------
-        st.markdown("### 📝 Written Summary & Key Takeaways")
         summary_bullets = helper.generate_text_summary(selected_user, filtered_df)
-        
-        summary_html = "<div style='background-color: rgba(28, 131, 225, 0.08); padding: 18px 22px; border-radius: 10px; border-left: 5px solid #1C83E1; margin-bottom: 20px;'>"
-        for bullet in summary_bullets:
-            summary_html += f"<p style='margin: 6px 0; font-size: 15px; line-height: 1.5;'>• {bullet}</p>"
-        summary_html += "</div>"
-        st.markdown(summary_html, unsafe_allow_html=True)
 
-        # Fetch common words for top metrics
         common_words_df = helper.most_common_words(selected_user, filtered_df)
         top_word_display = common_words_df.iloc[0]['Word'] if not common_words_df.empty else "N/A"
         top_word_count = common_words_df.iloc[0]['Count'] if not common_words_df.empty else 0
 
-        # Tabs for detailed views
-        tab1, tab2, tab3, tab4, tab5, tab6, tab7 = st.tabs([
-            "📊 Overview & Fun Vibe",
-            "📜 Chat History Between Dates",
-            "📈 Timelines & Peak Hours",
-            "👥 Member Leaderboard",
-            "🔤 Most Common Words & Emojis",
-            "🔗 Shared Links",
-            "🔎 Keyword Explorer"
-        ])
+        dashboard_sections = [
+            ":material/dashboard: Overview",
+            ":material/chat: History",
+            ":material/timeline: Activity",
+            ":material/groups: People",
+            ":material/emoji_objects: Words & emoji",
+            ":material/link: Links",
+            ":material/search: Keywords"
+        ]
+        selected_section = st.segmented_control(
+            "Dashboard sections",
+            options=dashboard_sections,
+            default=dashboard_sections[0],
+            label_visibility="collapsed",
+            key="dashboard_section"
+        )
 
         # -------------------------------------------------------------
-        # TAB 1: OVERVIEW & FUN VIBE
+        # OVERVIEW: CHAT VOLUME & VIBE
         # -------------------------------------------------------------
-        with tab1:
-            st.subheader("📌 Key Numerical Highlights")
+        if selected_section == dashboard_sections[0]:
+            st.header("Your conversation at a glance", icon=":material/space_dashboard:")
+            with st.container(border=True):
+                st.subheader("The story so far", icon=":material/auto_awesome:")
+                for bullet in summary_bullets:
+                    st.markdown(f"- {bullet}")
+
+            st.subheader("Conversation pulse", icon=":material/query_stats:")
             st.caption("Here are the core numbers describing the size, volume, and top vocabulary of your chat:")
             num_messages, words, num_media, num_links = helper.fetch_stats(selected_user, filtered_df)
 
-            col1, col2, col3, col4, col5 = st.columns(5)
-            col1.metric("💬 Total Messages", f"{num_messages:,}", help="Total text messages sent in this conversation")
-            col2.metric("📝 Total Words", f"{words:,}", help="Total words across all text messages")
-            col3.metric("📷 Media Shared", f"{num_media:,}", help="Total photos, videos, stickers, and voice notes")
-            col4.metric("🔗 Links Shared", f"{num_links:,}", help="Total website URLs shared")
-            col5.metric("🔤 Top Word", f"'{top_word_display}'", f"{top_word_count:,} times", help="The #1 most frequently spoken word")
+            with st.container(horizontal=True):
+                st.metric("Messages", f"{num_messages:,}", help="Total text messages in this conversation", border=True)
+                st.metric("Words", f"{words:,}", help="Total words across all text messages", border=True)
+                st.metric("Media shared", f"{num_media:,}", help="Photos, videos, stickers, and voice notes", border=True)
+                st.metric("Links shared", f"{num_links:,}", help="Total website URLs shared", border=True)
+                st.metric("Top word", f"'{top_word_display}'", f"{top_word_count:,} times", border=True)
 
             avg_w = round(words / num_messages, 1) if num_messages > 0 else 0
-            st.write(
+            st.caption(
                 f"ℹ️ **What this means in plain English**: "
                 f"Participants sent an average of **{avg_w} words per message**. "
                 f"Along with text, **{num_media:,} media files** (photos/videos) and **{num_links:,} links** were shared. "
                 f"The single most repeated conversation word was '**{top_word_display}**'."
             )
 
-            st.markdown("---")
-            st.subheader("🎭 Chat Vibe & Politeness Meter")
+            st.subheader("Chat vibe & tone", icon=":material/mood:")
             st.caption("Measures apologies, gratitude, humor, and curiosity in your conversation:")
             fun_stats, user_sorry_df = helper.fun_word_stats(selected_user, filtered_df)
 
-            m1, m2, m3, m4, m5 = st.columns(5)
-            m1.metric("🙏 'Sorry' Count", f"{fun_stats['sorry']:,}", help="Apologies: sorry, sry, maaf, apologize")
-            m2.metric("🤝 'Thank You' Count", f"{fun_stats['thanks']:,}", help="Gratitude: thank you, thanks, shukriya, dhanyawad")
-            m3.metric("😂 Laughter (LOL/Haha)", f"{fun_stats['laugh']:,}", help="Humor: haha, lol, lmao, rofl, hehe")
-            m4.metric("❤️ Love / Affection", f"{fun_stats['love']:,}", help="Affection: love, pyar, miss you")
-            m5.metric("❓ Questions Asked", f"{fun_stats['questions']:,}", help="Total question marks (?) sent")
+            with st.container(horizontal=True):
+                st.metric("Apologies", f"{fun_stats['sorry']:,}", help="Sorry, sry, maaf, apologize", border=True)
+                st.metric("Gratitude", f"{fun_stats['thanks']:,}", help="Thanks, shukriya, dhanyawad", border=True)
+                st.metric("Laughter", f"{fun_stats['laugh']:,}", help="Haha, lol, lmao, rofl, hehe", border=True)
+                st.metric("Affection", f"{fun_stats['love']:,}", help="Love, pyar, miss you", border=True)
+                st.metric("Questions", f"{fun_stats['questions']:,}", help="Total question marks sent", border=True)
 
-            st.write(
+            st.caption(
                 f"ℹ️ **Tone Explanation**: "
                 f"This conversation shows **{fun_stats['sorry']:,} apologies** ('sorry'), "
                 f"**{fun_stats['thanks']:,} expressions of thanks**, "
                 f"**{fun_stats['laugh']:,} laughing moments**, and "
                 f"**{fun_stats['questions']:,} questions asked**."
             )
+
+            st.subheader("Activity dashboard", icon=":material/monitoring:")
+            trend_col, rhythm_col = st.columns(2)
+            with trend_col:
+                with st.container(border=True):
+                    st.markdown("**Monthly conversation rhythm**")
+                    monthly_data = helper.monthly_timeline(selected_user, filtered_df)
+                    chart_style = st.segmented_control(
+                        "Chart style",
+                        ["Area", "Line", "Bars"],
+                        default="Area",
+                        key="overview_chart_style"
+                    )
+                    if monthly_data.empty:
+                        st.info("There is no monthly activity to chart in this date range.")
+                    elif chart_style == "Line":
+                        st.line_chart(monthly_data, color="#63B3ED", height=260)
+                    elif chart_style == "Bars":
+                        st.bar_chart(monthly_data, color="#B197FC", height=260)
+                    else:
+                        st.area_chart(monthly_data, color="#38D9A9", height=260)
+
+            with rhythm_col:
+                with st.container(border=True):
+                    if selected_user == "Overall":
+                        st.markdown("**Who keeps the conversation moving?**")
+                        busy_users, user_percent = helper.most_busy_users(filtered_df)
+                        if user_percent.empty:
+                            st.info("No participant messages are available for this date range.")
+                        else:
+                            if len(user_percent) > 1:
+                                participant_limit = st.slider(
+                                    "Participants shown",
+                                    min_value=1,
+                                    max_value=min(10, len(user_percent)),
+                                    value=min(5, len(user_percent)),
+                                    key="overview_participant_limit"
+                                )
+                            else:
+                                participant_limit = 1
+                            st.bar_chart(
+                                busy_users.head(participant_limit),
+                                horizontal=True,
+                                color="#B197FC",
+                                height=260
+                            )
+                    else:
+                        st.markdown("**Your busiest days**")
+                        week_data = helper.week_activity_map(selected_user, filtered_df)
+                        st.bar_chart(week_data, color="#FFD166", height=300)
+
+            if selected_user == "Overall" and not user_percent.empty:
+                with st.container(border=True):
+                    st.markdown("**Who contributed to the conversation?**")
+                    st.caption("Each slice shows a participant's share of messages in the selected date range.")
+                    share_data = user_percent.head(5).rename(
+                        columns={"User": "Participant", "Percentage (%)": "Share"}
+                    ).copy()
+                    if len(user_percent) > 5:
+                        share_data.loc[len(share_data)] = {
+                            "Participant": "Others",
+                            "Share": user_percent["Percentage (%)"].iloc[5:].sum()
+                        }
+                    share_data["LegendLabel"] = share_data.apply(
+                        lambda row: f"{row['Participant']} ({row['Share']:.1f}%)",
+                        axis=1
+                    )
+
+                    share_chart = alt.Chart(share_data).mark_arc(
+                        innerRadius=72,
+                        outerRadius=116,
+                        cornerRadius=4
+                    ).encode(
+                        theta=alt.Theta("Share:Q", stack=True),
+                        color=alt.Color(
+                            "LegendLabel:N",
+                            legend=alt.Legend(orient="bottom", title=None)
+                        ),
+                        tooltip=[
+                            alt.Tooltip("Participant:N", title="Participant"),
+                            alt.Tooltip("Share:Q", title="Message share (%)", format=".1f")
+                        ]
+                    )
+                    dark_theme = st.context.theme.type == "dark"
+                    center_value = alt.Chart(
+                        pd.DataFrame({"label": ["100%"]})
+                    ).mark_text(
+                        size=24,
+                        fontWeight="bold",
+                        color="#EDF3F9" if dark_theme else "#182230",
+                        dy=-8
+                    ).encode(text="label:N")
+                    center_caption = alt.Chart(
+                        pd.DataFrame({"label": ["TOTAL SHARE"]})
+                    ).mark_text(
+                        size=10,
+                        fontWeight="bold",
+                        color="#AAB8C8" if dark_theme else "#64748B",
+                        dy=16
+                    ).encode(text="label:N")
+                    st.altair_chart(
+                        share_chart + center_value + center_caption,
+                        width="stretch",
+                        height=320
+                    )
 
             # Sorry Leaderboard if group chat
             if selected_user == "Overall" and not user_sorry_df.empty:
@@ -173,7 +287,7 @@ if uploaded_file is not None:
                 top_sorry_person = user_sorry_df.iloc[0]['User']
                 top_sorry_val = user_sorry_df.iloc[0]['Sorry Count']
                 with scol1:
-                    st.bar_chart(user_sorry_df.set_index('User'))
+                    st.bar_chart(user_sorry_df.set_index('User'), color="#FF8787")
                 with scol2:
                     st.dataframe(user_sorry_df, width="stretch", hide_index=True)
                 st.info(f"💡 **Apology Takeaway**: **{top_sorry_person}** is the most apologetic member with **{top_sorry_val:,} apologies**.")
@@ -181,8 +295,8 @@ if uploaded_file is not None:
         # -------------------------------------------------------------
         # TAB 2: CHAT HISTORY BETWEEN DATES
         # -------------------------------------------------------------
-        with tab2:
-            st.subheader("📜 Chat History Between Dates")
+        elif selected_section == dashboard_sections[1]:
+            st.header("Conversation history", icon=":material/chat:")
             st.caption(
                 f"Read the actual WhatsApp messages sent between **{first_dt.strftime('%d %b %Y, %I:%M %p')}** "
                 f"and **{last_dt.strftime('%d %b %Y, %I:%M %p')}**"
@@ -192,7 +306,11 @@ if uploaded_file is not None:
             with col_h1:
                 hist_search = st.text_input("🔍 Filter messages by typing a word:", placeholder="e.g. hello, thanks, meeting...")
             with col_h2:
-                display_mode = st.radio("Display Style:", ["💬 Chat Log View", "📋 Table View"], horizontal=True)
+                display_mode = st.segmented_control(
+                    "Display style",
+                    ["Chat log", "Table"],
+                    default="Chat log"
+                )
 
             chat_history_df = helper.get_chat_history(selected_user, filtered_df, search_term=hist_search)
 
@@ -222,7 +340,7 @@ if uploaded_file is not None:
                 )
 
             st.markdown("---")
-            if display_mode == "📋 Table View":
+            if display_mode == "Table":
                 st.dataframe(chat_history_df, width="stretch", hide_index=True)
             else:
                 max_display = 200
@@ -230,65 +348,62 @@ if uploaded_file is not None:
                 chat_container = st.container(height=520)
                 with chat_container:
                     for _, row in chat_history_df.head(max_display).iterrows():
-                        st.markdown(
-                            f"<div style='margin-bottom: 10px; padding: 8px 12px; background: rgba(128, 128, 128, 0.08); border-radius: 8px; border-left: 3px solid #25D366;'>"
-                            f"<span style='font-size: 11px; opacity: 0.7;'>🕒 {row['Date & Time']}</span><br>"
-                            f"<strong>{row['Sender']}</strong>: {row['Message']}"
-                            f"</div>",
-                            unsafe_allow_html=True
-                        )
+                        with st.chat_message(str(row["Sender"])):
+                            st.caption(f"🕒 {row['Date & Time']}")
+                            st.write(str(row["Message"]))
                 if chat_history_df.shape[0] > max_display:
                     st.info(f"Showing first {max_display} messages for smooth performance. Switch to 'Table View' or download the .txt file to view all {chat_history_df.shape[0]:,} messages.")
 
         # -------------------------------------------------------------
         # TAB 3: TIMELINES & PEAK HOURS
         # -------------------------------------------------------------
-        with tab3:
-            st.subheader("📈 Monthly Activity")
+        elif selected_section == dashboard_sections[2]:
+            st.header("Activity & rhythms", icon=":material/timeline:")
+            st.subheader("Monthly activity")
             st.caption("Shows how message volume changed from month to month:")
             monthly_data = helper.monthly_timeline(selected_user, filtered_df)
             if not monthly_data.empty:
                 busiest_month_label = monthly_data.idxmax()
                 st.write(f"ℹ️ **What this means**: The busiest month of conversation was **{busiest_month_label}** with **{monthly_data.max():,} messages**.")
-                st.line_chart(monthly_data)
+                st.area_chart(monthly_data, color="#38D9A9")
             else:
                 st.info("No monthly timeline data available for the chosen date range.")
 
-            st.subheader("📅 Daily Activity Trend")
+            st.subheader("Daily activity trend")
             st.caption("Shows message volume on every single day:")
             daily_data = helper.daily_timeline(selected_user, filtered_df)
             if not daily_data.empty:
                 busiest_day_record = daily_data.idxmax().strftime('%d %b %Y')
                 st.write(f"ℹ️ **What this means**: The single most active date was **{busiest_day_record}**, reaching an all-time record of **{daily_data.max():,} messages** in 24 hours.")
-                st.line_chart(daily_data)
+                st.line_chart(daily_data, color="#63B3ED")
             else:
                 st.info("No daily data available for the chosen date range.")
 
-            st.markdown("---")
             col_t1, col_t2 = st.columns(2)
 
             with col_t1:
-                st.subheader("🕒 Peak Chatting Hours (24-Hour Cycle)")
+                st.subheader("Peak chatting hours", icon=":material/schedule:")
                 st.caption("Shows what time of day people chat most:")
                 hourly_data = helper.hourly_activity(selected_user, filtered_df)
                 peak_hour = hourly_data.idxmax()
                 st.write(f"ℹ️ **What this means**: Conversation activity peaks at **{peak_hour}** ({hourly_data.max():,} messages).")
-                st.bar_chart(hourly_data)
+                st.bar_chart(hourly_data, color="#B197FC")
 
             with col_t2:
-                st.subheader("🗓️ Busiest Day of the Week")
+                st.subheader("Busiest day of the week", icon=":material/calendar_month:")
                 st.caption("Shows which days of the week are most active:")
                 week_data = helper.week_activity_map(selected_user, filtered_df)
                 busiest_day = week_data.idxmax()
                 st.write(f"ℹ️ **What this means**: **{busiest_day}** is the most active day of the week with **{week_data.max():,} messages**.")
-                st.bar_chart(week_data)
+                st.bar_chart(week_data, color="#FFD166")
 
         # -------------------------------------------------------------
         # TAB 4: MEMBER LEADERBOARD & COMPARISON
         # -------------------------------------------------------------
-        with tab4:
+        elif selected_section == dashboard_sections[3]:
             if selected_user == "Overall":
-                st.subheader("🏆 Member Activity Leaderboard")
+                st.header("People & participation", icon=":material/groups:")
+                st.subheader("Member activity leaderboard")
                 busy_users, user_percent = helper.most_busy_users(filtered_df)
                 top_user_name = user_percent.iloc[0]['User']
                 top_user_pct = user_percent.iloc[0]['Percentage (%)']
@@ -298,13 +413,12 @@ if uploaded_file is not None:
                 col_u1, col_u2 = st.columns(2)
                 with col_u1:
                     st.write("**Top Active Participants**")
-                    st.bar_chart(busy_users)
+                    st.bar_chart(busy_users, horizontal=True, color="#38D9A9")
                 with col_u2:
                     st.write("**Message Share Breakdown (%)**")
                     st.dataframe(user_percent, width="stretch", hide_index=True)
 
-                st.markdown("---")
-                st.subheader("📊 In-Depth Participant Comparison")
+                st.subheader("Participant comparison", icon=":material/compare_arrows:")
                 st.caption("Compares each member's habits: who writes long essays vs. who sends short texts, who shares photos, and who asks questions:")
                 comparison_df = helper.user_comparison_stats(filtered_df)
                 if not comparison_df.empty:
@@ -315,8 +429,9 @@ if uploaded_file is not None:
         # -------------------------------------------------------------
         # TAB 5: MOST COMMON WORDS & EMOJIS
         # -------------------------------------------------------------
-        with tab5:
-            st.subheader("🔤 Most Common Words in Conversation")
+        elif selected_section == dashboard_sections[4]:
+            st.header("Words & reactions", icon=":material/emoji_objects:")
+            st.subheader("Most common words")
             st.write(
                 "💡 **How to understand this**: These are the words used most frequently across your chat. "
                 "Common filler words (like *the, is, and, to, hai, ki, message deleted*) have been automatically "
@@ -339,20 +454,19 @@ if uploaded_file is not None:
                 if top_w3:
                     wcol3.metric("🥉 #3 Most Common Word", f"'{top_w3}'", f"{top_c3:,} times")
 
-                st.markdown("#### 📊 Top 25 Most Frequent Words Chart")
-                st.bar_chart(common_words_df.set_index('Word'))
+                st.markdown("#### Top 25 most frequent words")
+                st.bar_chart(common_words_df.set_index('Word'), color="#B197FC")
 
                 # Detailed ranking table
                 ranking_df = common_words_df.copy()
                 ranking_df.insert(0, 'Rank', [f"#{i+1}" for i in range(len(ranking_df))])
                 ranking_df.rename(columns={'Count': 'Times Spoken'}, inplace=True)
-                st.markdown("#### 📋 Word Frequency Ranking Table")
+                st.markdown("#### Word frequency ranking")
                 st.dataframe(ranking_df, width="stretch", hide_index=True)
             else:
                 st.info("No frequent words found.")
 
-            st.markdown("---")
-            st.subheader("😀 Favorite Emojis Used")
+            st.subheader("Favorite emojis", icon=":material/mood:")
             st.write("💡 **How to understand this**: Shows the most popular emojis and emotional reactions in your chat:")
             emoji_df = helper.emoji_helper(selected_user, filtered_df)
             if not emoji_df.empty:
@@ -362,7 +476,7 @@ if uploaded_file is not None:
 
                 ecol1, ecol2 = st.columns([2, 1])
                 with ecol1:
-                    st.bar_chart(emoji_df.set_index('Emoji'))
+                    st.bar_chart(emoji_df.set_index('Emoji'), color="#FF8787")
                 with ecol2:
                     emoji_table = emoji_df.copy()
                     emoji_table.insert(0, 'Rank', [f"#{i+1}" for i in range(len(emoji_table))])
@@ -374,8 +488,8 @@ if uploaded_file is not None:
         # -------------------------------------------------------------
         # TAB 6: ALL SHARED LINKS
         # -------------------------------------------------------------
-        with tab6:
-            st.subheader("🔗 All Shared Links & Websites")
+        elif selected_section == dashboard_sections[5]:
+            st.header("Links worth revisiting", icon=":material/link:")
             st.caption("Here is every web link, YouTube video, Instagram post, or document URL shared in your chat:")
             links_df, domain_counts, user_link_counts = helper.extract_all_links(selected_user, filtered_df)
 
@@ -388,7 +502,7 @@ if uploaded_file is not None:
                 col_l1, col_l2 = st.columns(2)
                 with col_l1:
                     st.write("**Top Shared Websites / Domains**")
-                    st.bar_chart(domain_counts)
+                    st.bar_chart(domain_counts, color="#63B3ED")
 
                 with col_l2:
                     if selected_user == "Overall" and not user_link_counts.empty:
@@ -400,7 +514,6 @@ if uploaded_file is not None:
                         domain_df.columns = ['Domain', 'Links Count']
                         st.dataframe(domain_df, width="stretch", hide_index=True)
 
-                st.markdown("---")
                 st.subheader("🌐 Clickable Links Directory")
                 st.caption("Click on any link in the URL column to open it directly in a new browser tab:")
                 st.dataframe(
@@ -422,8 +535,8 @@ if uploaded_file is not None:
         # -------------------------------------------------------------
         # TAB 7: KEYWORD EXPLORER
         # -------------------------------------------------------------
-        with tab7:
-            st.subheader("🔎 Interactive Keyword Search")
+        elif selected_section == dashboard_sections[6]:
+            st.header("Explore a keyword", icon=":material/search:")
             st.write("Search for any word or phrase (e.g. *sorry*, *meeting*, *call*, *party*, *bhai*) to see text and frequency insights:")
             search_query = st.text_input("Enter a word or phrase to search", value="sorry")
 
@@ -444,8 +557,26 @@ if uploaded_file is not None:
                         st.dataframe(preview, width="stretch", hide_index=True)
 
         # Raw Data View
-        st.markdown("---")
         with st.expander("🔍 View Raw Extracted Chat Data"):
             st.dataframe(filtered_df, width="stretch")
+    else:
+        with st.container(border=True):
+            st.subheader("Your dashboard is ready")
+            st.write("Choose a participant and date range in the sidebar, then analyze the conversation to reveal its insights.")
 else:
-    st.info("👈 Please upload a WhatsApp exported `.txt` chat file from the sidebar to begin analysis.")
+    with st.container(border=True):
+        st.badge("CHATSCAPE · WHATSAPP ANALYTICS", icon=":material/lock:", color="green")
+        st.title("A better way to understand your conversations", icon=":material/forum:")
+        st.write("Turn a WhatsApp export into a private, interactive story about your chats.")
+        st.caption("Everything is analyzed locally on this device. Your chat is never uploaded to a cloud service.")
+    st.subheader("Start in three steps", icon=":material/rocket_launch:")
+    with st.container(horizontal=True):
+        with st.container(border=True):
+            st.markdown("**01 · Export**")
+            st.caption("Export a WhatsApp conversation as a `.txt` file.")
+        with st.container(border=True):
+            st.markdown("**02 · Upload**")
+            st.caption("Add the export using the uploader in the sidebar.")
+        with st.container(border=True):
+            st.markdown("**03 · Explore**")
+            st.caption("Use the dashboard buttons to discover trends and moments.")
