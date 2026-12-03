@@ -5,6 +5,8 @@
 [![Pandas](https://img.shields.io/badge/Pandas-2.0%2B-150458.svg?logo=pandas&logoColor=white)](https://pandas.pydata.org/)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 
+🚀 **Try the live app:** [chatscape-chat-analysis.streamlit.app](https://chatscape-chat-analysis.streamlit.app/)
+
 An interactive, feature-rich web dashboard built with **Streamlit** and **Pandas** to analyze exported WhatsApp chats. It transforms raw `.txt` chat logs into visual metrics, timelines, sentiment/politeness analysis, word counts, and readable conversation histories.
 
 ---
@@ -164,8 +166,8 @@ python -m streamlit run app.py
 
 ## 🔒 Privacy & Security
 
-* **100% Local Execution**: All chat parsing and analytics are computed entirely on your local machine.
-* No data is sent to external servers, cloud databases, or third-party APIs.
+* **Local app**: Chat parsing and analytics run on your machine when you start the app locally.
+* **Hosted demo**: Uploaded chats are processed by the hosted Streamlit app, not your device. Avoid uploading sensitive conversations; use the local app for private chats.
 
 ---
 
